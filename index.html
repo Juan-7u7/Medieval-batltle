@@ -116,71 +116,221 @@
     </div>
 
     <!-- START OVERLAY -->
-    <div id="screen-start" class="overlay">
-      <div class="panel">
-        <div class="title-crest">⚔️ 👑 🏹</div>
-        <h1 class="game-title">REALM ROYALE<br /><span>BOSQUE ARCANO</span></h1>
-        <p class="subtitle">Battle Royale 2D Pixel Art • 20 Guerreros • 1 Vencedor</p>
+    <div id="screen-start" class="overlay start-bg">
+      <div class="ambient-embers" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
 
-        <div class="hero-picker">
-          <p class="picker-label">ELIGE TU HÉROE:</p>
-          <div class="hero-options" id="hero-options">
-            <button class="hero-btn selected" data-hero="ranger">
-              <canvas width="32" height="32" data-preview="ranger"></canvas>
-              <span>Arquero</span>
-            </button>
-            <button class="hero-btn" data-hero="knight">
-              <canvas width="32" height="32" data-preview="knight"></canvas>
-              <span>Caballero</span>
-            </button>
-            <button class="hero-btn" data-hero="mage">
-              <canvas width="32" height="32" data-preview="mage"></canvas>
-              <span>Mago</span>
-            </button>
-            <button class="hero-btn" data-hero="rogue">
-              <canvas width="32" height="32" data-preview="rogue"></canvas>
-              <span>Pícaro</span>
-            </button>
+      <div class="menu-shell">
+        <!-- Top Banner -->
+        <header class="menu-header">
+          <div class="banner-ribbon">⚔️ LOS JUEGOS DEL BOSQUE ⚔️</div>
+          <h1 class="game-title">REALM ROYALE<br /><span>BOSQUE ARCANO</span></h1>
+          <div class="mode-pills">
+            <span class="mode-pill">👑 20 GUERREROS</span>
+            <span class="mode-pill">⏳ TREGUA 5s</span>
+            <span class="mode-pill">🌀 TORMENTA ARCANA</span>
+          </div>
+        </header>
+
+        <!-- Two-Column Arena Lobby -->
+        <div class="lobby-grid">
+          <!-- Left Card: Hero Pedestal & Selector -->
+          <section class="pixel-card hero-showcase-card">
+            <div class="card-header">
+              <span>🛡️ ELIGE TU CAMPEÓN</span>
+            </div>
+
+            <div class="pedestal-stage">
+              <div class="pedestal-glow" id="pedestal-glow"></div>
+              <canvas id="hero-stage-canvas" width="96" height="96"></canvas>
+              <div class="pedestal-base"></div>
+            </div>
+
+            <div class="hero-bio">
+              <div class="hero-bio-top">
+                <span class="hero-bio-name" id="hero-bio-name">ARQUERO</span>
+                <span class="hero-bio-weapon">
+                  <canvas id="hero-weapon-preview" width="24" height="24"></canvas>
+                  <span id="hero-weapon-name">Arco del Bosque</span>
+                </span>
+              </div>
+              <p class="hero-bio-desc" id="hero-bio-desc">Maestro del bosque con ataques rápidos a distancia.</p>
+              <div class="hero-mini-stats">
+                <div class="mini-stat-row">
+                  <span>DAÑO</span>
+                  <div class="mini-bar"><div id="stat-dmg" style="width: 65%"></div></div>
+                </div>
+                <div class="mini-stat-row">
+                  <span>ALCANCE</span>
+                  <div class="mini-bar"><div id="stat-rng" style="width: 85%"></div></div>
+                </div>
+                <div class="mini-stat-row">
+                  <span>CADENCIA</span>
+                  <div class="mini-bar"><div id="stat-spd" style="width: 70%"></div></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="hero-options" id="hero-options">
+              <button class="hero-btn selected" data-hero="ranger">
+                <canvas width="32" height="32" data-preview="ranger"></canvas>
+                <span>Arquero</span>
+              </button>
+              <button class="hero-btn" data-hero="knight">
+                <canvas width="32" height="32" data-preview="knight"></canvas>
+                <span>Caballero</span>
+              </button>
+              <button class="hero-btn" data-hero="mage">
+                <canvas width="32" height="32" data-preview="mage"></canvas>
+                <span>Mago</span>
+              </button>
+              <button class="hero-btn" data-hero="rogue">
+                <canvas width="32" height="32" data-preview="rogue"></canvas>
+                <span>Pícaro</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- Right Column: Arena Briefing + Records + Controls -->
+          <div class="lobby-side-col">
+            <section class="pixel-card briefing-card">
+              <div class="card-header">
+                <span>📜 REGLAS DE LA ARENA</span>
+              </div>
+              <div class="rules-list">
+                <div class="rule-item">
+                  <span class="rule-icon">⏳</span>
+                  <div>
+                    <strong>TREGUA DE 5 SEGUNDOS</strong>
+                    <p>Explora y rompe cofres antes de que empiece el combate.</p>
+                  </div>
+                </div>
+                <div class="rule-item">
+                  <span class="rule-icon">🏛️</span>
+                  <div>
+                    <strong>CORNUCOPIA CENTRAL</strong>
+                    <p>Cofres dorados con armas legendarias en las ruinas del centro.</p>
+                  </div>
+                </div>
+                <div class="rule-item">
+                  <span class="rule-icon">🧪</span>
+                  <div>
+                    <strong>POCIONES Y ESCUDO</strong>
+                    <p>Las rojas te curan al instante si estás herido o se guardan (Q).</p>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="pixel-card records-card">
+              <div class="card-header">
+                <span>🏆 TU HISTORIAL</span>
+              </div>
+              <div class="records-row">
+                <div class="rec-box">
+                  <span class="rec-val" id="rec-wins">0</span>
+                  <span class="rec-lbl">VICTORIAS</span>
+                </div>
+                <div class="rec-box">
+                  <span class="rec-val" id="rec-kills">0</span>
+                  <span class="rec-lbl">BAJAS</span>
+                </div>
+                <div class="rec-box">
+                  <span class="rec-val" id="rec-best">—</span>
+                  <span class="rec-lbl">MEJOR #</span>
+                </div>
+              </div>
+            </section>
+
+            <section class="pixel-card controls-card">
+              <div class="controls-help-grid">
+                <div><span class="ctrl-tag">PC</span> WASD mover • Ratón atacar • Q poción • E recoger • Espacio dash</div>
+                <div><span class="ctrl-tag">MÓVIL</span> Joystick izq. mover • Joystick der. apuntar y disparar</div>
+              </div>
+            </section>
           </div>
         </div>
 
-        <button id="btn-play" class="pixel-btn primary">¡ENTRAR A LA BATALLA!</button>
-
-        <div class="controls-help">
-          <div><strong>PC:</strong> WASD mover • Ratón apuntar/atacar • Q poción • E recoger • Espacio esquivar</div>
-          <div><strong>Móvil:</strong> Joystick izq. mover • Joystick der. apuntar y disparar</div>
+        <!-- Primary Play CTA -->
+        <div class="menu-footer">
+          <button id="btn-play" class="pixel-btn primary cta-pulse">⚔️ ¡ENTRAR A LA ARENA! ⚔️</button>
         </div>
       </div>
     </div>
 
     <!-- GAME OVER / VICTORY OVERLAY -->
-    <div id="screen-end" class="overlay hidden">
-      <div class="panel">
-        <div class="title-crest" id="end-icon">💀</div>
-        <h2 class="end-title" id="end-title">HAS CAÍDO</h2>
-        <p class="end-subtitle" id="end-subtitle">Eliminado por Sir Aldric</p>
+    <div id="screen-end" class="overlay end-bg hidden">
+      <div class="ambient-embers" id="end-embers" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
 
-        <div class="stats-grid">
-          <div class="stat-card">
-            <span class="stat-card-label">POSICIÓN</span>
-            <span class="stat-card-val" id="end-rank">#5 / 20</span>
-          </div>
-          <div class="stat-card">
-            <span class="stat-card-label">BAJAS</span>
-            <span class="stat-card-val" id="end-kills">3</span>
-          </div>
-          <div class="stat-card">
-            <span class="stat-card-label">DAÑO</span>
-            <span class="stat-card-val" id="end-damage">420</span>
-          </div>
-          <div class="stat-card">
-            <span class="stat-card-label">TIEMPO</span>
-            <span class="stat-card-val" id="end-time">01:45</span>
-          </div>
+      <div class="end-shell" id="end-shell">
+        <!-- Top Victory/Defeat Banner -->
+        <header class="end-banner" id="end-banner">
+          <div class="end-crest" id="end-icon">💀</div>
+          <div class="end-rank-pill" id="end-rank-pill">PUESTO #5 DE 20</div>
+          <h2 class="end-title" id="end-title">HAS CAÍDO</h2>
+          <p class="end-subtitle" id="end-subtitle">Eliminado por Sir Aldric</p>
+        </header>
+
+        <!-- Mid Showcase + Battle Report -->
+        <div class="end-grid">
+          <!-- Hero & Final Loadout Card -->
+          <section class="pixel-card end-hero-card">
+            <div class="card-header">
+              <span id="end-medal-title">🎖️ GUERRERO</span>
+            </div>
+            <div class="end-pedestal">
+              <canvas id="end-hero-canvas" width="84" height="84"></canvas>
+            </div>
+            <div class="end-final-weapon">
+              <span class="end-fw-label">ARMA FINAL</span>
+              <div class="end-fw-box">
+                <canvas id="end-weapon-canvas" width="28" height="28"></canvas>
+                <span id="end-weapon-name">Arco del Bosque</span>
+              </div>
+            </div>
+            <div class="end-record-badge hidden" id="end-record-badge">⭐ ¡NUEVO RÉCORD!</div>
+          </section>
+
+          <!-- Battle Stats Card -->
+          <section class="pixel-card end-stats-card">
+            <div class="card-header">
+              <span>📊 REPORTE DE BATALLA</span>
+            </div>
+            <div class="stats-grid">
+              <div class="stat-card">
+                <span class="stat-card-icon">👑</span>
+                <span class="stat-card-label">POSICIÓN</span>
+                <span class="stat-card-val" id="end-rank">#5 / 20</span>
+              </div>
+              <div class="stat-card">
+                <span class="stat-card-icon">⚔️</span>
+                <span class="stat-card-label">BAJAS</span>
+                <span class="stat-card-val" id="end-kills">3</span>
+              </div>
+              <div class="stat-card">
+                <span class="stat-card-icon">🔥</span>
+                <span class="stat-card-label">DAÑO</span>
+                <span class="stat-card-val" id="end-damage">420</span>
+              </div>
+              <div class="stat-card">
+                <span class="stat-card-icon">⏱️</span>
+                <span class="stat-card-label">TIEMPO</span>
+                <span class="stat-card-val" id="end-time">01:45</span>
+              </div>
+            </div>
+          </section>
         </div>
 
-        <button id="btn-restart" class="pixel-btn primary">JUGAR DE NUEVO</button>
-        <button id="btn-menu" class="pixel-btn secondary">MENÚ PRINCIPAL</button>
+        <!-- Bottom Action Buttons -->
+        <div class="end-actions">
+          <button id="btn-restart" class="pixel-btn primary">⚔️ JUGAR DE NUEVO</button>
+          <button id="btn-menu" class="pixel-btn secondary">🏰 MENÚ PRINCIPAL</button>
+        </div>
       </div>
     </div>
   </div>

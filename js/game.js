@@ -1195,7 +1195,9 @@ window.BattleRoyaleGame = (function () {
           kills: this.player ? this.player.kills : 0,
           damage: this.playerDamageDealt,
           time: this.elapsed,
-          killedBy
+          killedBy,
+          heroKey: this.player ? this.player.heroKey : this.playerHero,
+          finalWeaponId: this.player ? this.player.weaponId : 'wood_bow'
         });
       }
     }
