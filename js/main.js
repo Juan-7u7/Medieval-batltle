@@ -226,14 +226,19 @@
   document.getElementById('slot-potion').addEventListener('click', () => game.triggerPotion());
   document.getElementById('slot-dash').addEventListener('click', () => game.triggerDash());
   pickupPrompt.addEventListener('click', () => game.triggerPickup());
-  document.getElementById('touch-btn-dash').addEventListener('touchstart', (e) => {
+  const touchBtnDash = document.getElementById('touch-btn-dash');
+  const touchBtnPotion = document.getElementById('touch-btn-potion');
+  touchBtnDash.addEventListener('touchstart', (e) => {
     e.preventDefault();
     game.triggerDash();
   }, { passive: false });
-  document.getElementById('touch-btn-potion').addEventListener('touchstart', (e) => {
+  touchBtnDash.addEventListener('click', () => game.triggerDash());
+
+  touchBtnPotion.addEventListener('touchstart', (e) => {
     e.preventDefault();
     game.triggerPotion();
   }, { passive: false });
+  touchBtnPotion.addEventListener('click', () => game.triggerPotion());
 
   /* ================= DESKTOP INPUT ================= */
   const keys = {};

@@ -456,7 +456,14 @@ window.BattleRoyaleGame = (function () {
     }
 
     _usePotion(ent) {
-      if (ent.potions <= 0 || ent.hp >= ent.maxHp) return false;
+      if (ent.potions <= 0) {
+        if (ent.isPlayer) this._addFloatingText(ent.x, ent.y - 18, 'Sin pociones', '#ff8c9b');
+        return false;
+      }
+      if (ent.hp >= ent.maxHp) {
+        if (ent.isPlayer) this._addFloatingText(ent.x, ent.y - 18, 'Vida llena', '#ffe8a3');
+        return false;
+      }
       ent.potions--;
       const healed = Math.min(CFG.POTION_HEAL, ent.maxHp - ent.hp);
       ent.hp += healed;
@@ -472,12 +479,26 @@ window.BattleRoyaleGame = (function () {
       if (idx === -1) return;
 
       if (item.kind === 'potion_hp') {
-        if (ent.potions >= 4) return;
-        ent.potions++;
-        this.loot.splice(idx, 1);
-        if (ent.isPlayer) {
-          window.RetroAudio.pickup();
-          this._addFloatingText(ent.x, ent.y - 18, '+1 Poción', '#ff758a');
+        if (ent.hp < ent.maxHp) {
+          // Drink immediately if hurt
+          const healed = Math.min(CFG.POTION_HEAL, ent.maxHp - ent.hp);
+          ent.hp += healed;
+          this.loot.splice(idx, 1);
+          if (ent.isPlayer) {
+            window.RetroAudio.potion();
+            this._addFloatingText(ent.x, ent.y - 18, '+' + Math.round(healed) + ' HP', '#5eff96');
+          }
+          this._spawnParticles(ent.x, ent.y, '#52ff88', 14, 75);
+          this._spawnRing(ent.x, ent.y, 8, 36, '#5eff96', 0.35);
+        } else {
+          // Full HP: store in inventory (up to 4) for later use with Q / button
+          if (ent.potions >= 4) return;
+          ent.potions++;
+          this.loot.splice(idx, 1);
+          if (ent.isPlayer) {
+            window.RetroAudio.pickup();
+            this._addFloatingText(ent.x, ent.y - 18, '+1 Poción (Q)', '#ff758a');
+          }
         }
       } else if (item.kind === 'potion_shield') {
         if (ent.shield >= ent.maxShield) return;
