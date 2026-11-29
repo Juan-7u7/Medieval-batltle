@@ -1,0 +1,17 @@
+{
+  "name": "Realm Royale 2D — Bosque Arcano",
+  "short_name": "Realm Royale",
+  "description": "Battle Royale 2D en estilo pixel art de fantasía medieval para móvil y navegador.",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#11151d",
+  "theme_color": "#12161f",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
