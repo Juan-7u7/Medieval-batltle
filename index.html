@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#12161f" />
+  <title>Realm Royale 2D — Battle Royale Pixel Art</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-wrapper">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- HUD (visible during gameplay) -->
+    <div id="hud" class="hidden">
+      <!-- Top Left: Alive & Kills & Storm -->
+      <div class="hud-top-left">
+        <div class="pixel-badge" title="Jugadores vivos">
+          <span class="badge-icon">👑</span>
+          <span id="hud-alive">20</span>
+        </div>
+        <div class="pixel-badge" title="Eliminaciones">
+          <span class="badge-icon">⚔️</span>
+          <span id="hud-kills">0</span>
+        </div>
+        <div class="pixel-badge storm-badge" id="hud-storm-box">
+          <span class="badge-icon">🌀</span>
+          <span id="hud-storm-timer">00:30</span>
+        </div>
+      </div>
+
+      <!-- Top Center: Storm warning banner -->
+      <div id="storm-banner" class="hidden">¡LA TORMENTA ARCANA AVANZA!</div>
+
+      <!-- Top Right: Minimap + Sound toggle -->
+      <div class="hud-top-right">
+        <canvas id="minimap-canvas" width="128" height="128"></canvas>
+        <div class="hud-mini-controls">
+          <button id="btn-sound" class="pixel-icon-btn" title="Sonido">🔊</button>
+          <button id="btn-touch-toggle" class="pixel-icon-btn" title="Controles táctiles">📱</button>
+        </div>
+      </div>
+
+      <!-- Kill Feed -->
+      <div id="kill-feed"></div>
+
+      <!-- Bottom Center: Health, Shield, Weapons & Potions -->
+      <div class="hud-bottom-center">
+        <div class="bars-container">
+          <div class="stat-bar shield-bar">
+            <div class="stat-fill" id="bar-shield" style="width: 0%"></div>
+            <span class="stat-text" id="text-shield">🛡️ 0</span>
+          </div>
+          <div class="stat-bar hp-bar">
+            <div class="stat-fill" id="bar-hp" style="width: 100%"></div>
+            <span class="stat-text" id="text-hp">❤️ 100 / 100</span>
+          </div>
+        </div>
+
+        <div class="loadout-bar">
+          <div class="slot active" id="slot-weapon">
+            <span class="slot-key">1</span>
+            <canvas class="slot-icon" id="icon-weapon" width="32" height="32"></canvas>
+            <span class="slot-label" id="label-weapon">Espada</span>
+          </div>
+          <button class="slot action-slot" id="slot-potion" title="Beber Poción (E / Q)">
+            <span class="slot-key">Q</span>
+            <span class="slot-emoji">🧪</span>
+            <span class="slot-count" id="count-potion">1</span>
+          </button>
+          <button class="slot action-slot" id="slot-dash" title="Esquivar (Shift / Espacio)">
+            <span class="slot-key">⚡</span>
+            <span class="slot-emoji">💨</span>
+            <span class="slot-label" id="label-dash">Listo</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Pickup prompt -->
+      <button id="pickup-prompt" class="hidden">
+        <span id="pickup-text">[E] Recoger</span>
+      </button>
+
+      <!-- Mobile Touch Controls -->
+      <div id="touch-controls" class="hidden">
+        <div id="joy-move-zone" class="joy-zone left">
+          <div class="joy-base" id="joy-move-base">
+            <div class="joy-knob" id="joy-move-knob"></div>
+          </div>
+        </div>
+        <div id="joy-aim-zone" class="joy-zone right">
+          <div class="joy-base aim-base" id="joy-aim-base">
+            <div class="joy-knob aim-knob" id="joy-aim-knob"></div>
+          </div>
+        </div>
+        <div class="touch-action-btns">
+          <button id="touch-btn-dash" class="touch-circle-btn">💨</button>
+          <button id="touch-btn-potion" class="touch-circle-btn">🧪<span id="touch-potion-count">1</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- START OVERLAY -->
+    <div id="screen-start" class="overlay">
+      <div class="panel">
+        <div class="title-crest">⚔️ 👑 🏹</div>
+        <h1 class="game-title">REALM ROYALE<br /><span>BOSQUE ARCANO</span></h1>
+        <p class="subtitle">Battle Royale 2D Pixel Art • 20 Guerreros • 1 Vencedor</p>
+
+        <div class="hero-picker">
+          <p class="picker-label">ELIGE TU HÉROE:</p>
+          <div class="hero-options" id="hero-options">
+            <button class="hero-btn selected" data-hero="ranger">
+              <canvas width="32" height="32" data-preview="ranger"></canvas>
+              <span>Arquero</span>
+            </button>
+            <button class="hero-btn" data-hero="knight">
+              <canvas width="32" height="32" data-preview="knight"></canvas>
+              <span>Caballero</span>
+            </button>
+            <button class="hero-btn" data-hero="mage">
+              <canvas width="32" height="32" data-preview="mage"></canvas>
+              <span>Mago</span>
+            </button>
+            <button class="hero-btn" data-hero="rogue">
+              <canvas width="32" height="32" data-preview="rogue"></canvas>
+              <span>Pícaro</span>
+            </button>
+          </div>
+        </div>
+
+        <button id="btn-play" class="pixel-btn primary">¡ENTRAR A LA BATALLA!</button>
+
+        <div class="controls-help">
+          <div><strong>PC:</strong> WASD mover • Ratón apuntar/atacar • Q poción • E recoger • Espacio esquivar</div>
+          <div><strong>Móvil:</strong> Joystick izq. mover • Joystick der. apuntar y disparar</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- GAME OVER / VICTORY OVERLAY -->
+    <div id="screen-end" class="overlay hidden">
+      <div class="panel">
+        <div class="title-crest" id="end-icon">💀</div>
+        <h2 class="end-title" id="end-title">HAS CAÍDO</h2>
+        <p class="end-subtitle" id="end-subtitle">Eliminado por Sir Aldric</p>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-card-label">POSICIÓN</span>
+            <span class="stat-card-val" id="end-rank">#5 / 20</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-card-label">BAJAS</span>
+            <span class="stat-card-val" id="end-kills">3</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-card-label">DAÑO</span>
+            <span class="stat-card-val" id="end-damage">420</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-card-label">TIEMPO</span>
+            <span class="stat-card-val" id="end-time">01:45</span>
+          </div>
+        </div>
+
+        <button id="btn-restart" class="pixel-btn primary">JUGAR DE NUEVO</button>
+        <button id="btn-menu" class="pixel-btn secondary">MENÚ PRINCIPAL</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
