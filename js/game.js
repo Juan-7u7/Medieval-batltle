@@ -58,6 +58,10 @@ window.BattleRoyaleGame = (function () {
       this.projectiles = [];
       this.slashes = [];
       this.particles = [];
+      this.rings = [];
+      this.afterimages = [];
+      this.fireflies = [];
+      this.spirits = [];
       this.floatingTexts = [];
       this.combatPings = [];
       this.groundDetails = [];
@@ -91,6 +95,10 @@ window.BattleRoyaleGame = (function () {
       this.projectiles = [];
       this.slashes = [];
       this.particles = [];
+      this.rings = [];
+      this.afterimages = [];
+      this.fireflies = [];
+      this.spirits = [];
       this.floatingTexts = [];
       this.combatPings = [];
       this.groundDetails = [];
@@ -117,6 +125,18 @@ window.BattleRoyaleGame = (function () {
           y: rand(60, S - 60),
           kind: Math.random() < 0.35 ? 'flower' : (Math.random() < 0.5 ? 'tuft' : 'pebble'),
           color: pick(['#f5e050', '#ff6e8a', '#8ce0ff', '#fff7d6'])
+        });
+      }
+
+      // Ambient glowing forest fireflies / arcane motes
+      for (let i = 0; i < 75; i++) {
+        this.fireflies.push({
+          x: rand(80, S - 80),
+          y: rand(80, S - 80),
+          phase: rand(0, Math.PI * 2),
+          speed: rand(10, 24),
+          angle: rand(0, Math.PI * 2),
+          color: Math.random() < 0.65 ? '#ffe97d' : '#7df2ff'
         });
       }
 
@@ -336,6 +356,10 @@ window.BattleRoyaleGame = (function () {
           dashDirY: 0,
           slowTimer: 0,
           hitFlash: 0,
+          attackAnim: 0,
+          swingDir: 1,
+          squashTimer: 0,
+          dustTimer: 0,
           walkTimer: 0,
           inBush: false,
           stormTick: 0,
@@ -415,8 +439,10 @@ window.BattleRoyaleGame = (function () {
       p.dashDirY = dy;
       p.dashTimer = CFG.DASH_DURATION;
       p.dashCooldown = CFG.DASH_COOLDOWN;
+      p.squashTimer = 0.16;
       window.RetroAudio.dash();
-      this._spawnParticles(p.x, p.y, '#e8f4ff', 8, 80);
+      this._spawnParticles(p.x, p.y, '#e8f4ff', 10, 95);
+      this._spawnRing(p.x, p.y, 10, 32, '#cfe8ff', 0.22);
     }
 
     triggerPotion() {
@@ -435,7 +461,8 @@ window.BattleRoyaleGame = (function () {
       const healed = Math.min(CFG.POTION_HEAL, ent.maxHp - ent.hp);
       ent.hp += healed;
       if (ent.isPlayer) window.RetroAudio.potion();
-      this._spawnParticles(ent.x, ent.y, '#52ff88', 12, 70);
+      this._spawnParticles(ent.x, ent.y, '#52ff88', 14, 75);
+      this._spawnRing(ent.x, ent.y, 8, 36, '#5eff96', 0.35);
       this._addFloatingText(ent.x, ent.y - 18, '+' + Math.round(healed) + ' HP', '#5eff96');
       return true;
     }
@@ -460,7 +487,8 @@ window.BattleRoyaleGame = (function () {
           window.RetroAudio.potion();
           this._addFloatingText(ent.x, ent.y - 18, '+' + CFG.SHIELD_AMOUNT + ' Escudo', '#6cd4ff');
         }
-        this._spawnParticles(ent.x, ent.y, '#6cd4ff', 10, 65);
+        this._spawnParticles(ent.x, ent.y, '#6cd4ff', 12, 70);
+        this._spawnRing(ent.x, ent.y, 8, 34, '#6cd4ff', 0.32);
       } else if (item.kind === 'weapon') {
         const oldWeapon = ent.weaponId;
         ent.weaponId = item.weaponId;
@@ -509,6 +537,7 @@ window.BattleRoyaleGame = (function () {
       this._updateProjectiles(dt);
       this._updateSlashes(dt);
       this._updateParticles(dt);
+      this._updateEffects(dt);
       this._updateFloatingTexts(dt);
       this._updateCombatPings(dt);
       this._updateNearbyLoot();
@@ -723,13 +752,23 @@ window.BattleRoyaleGame = (function () {
       if (ent.dashCooldown > 0) ent.dashCooldown -= dt;
       if (ent.slowTimer > 0) ent.slowTimer -= dt;
       if (ent.hitFlash > 0) ent.hitFlash -= dt;
+      if (ent.attackAnim > 0) ent.attackAnim = Math.max(0, ent.attackAnim - dt);
+      if (ent.squashTimer > 0) ent.squashTimer = Math.max(0, ent.squashTimer - dt);
 
       if (ent.dashTimer > 0) {
         ent.dashTimer -= dt;
         ent.vx = ent.dashDirX * CFG.DASH_SPEED;
         ent.vy = ent.dashDirY * CFG.DASH_SPEED;
-        if (Math.random() < 0.6) {
-          this._spawnParticles(ent.x, ent.y, '#cfe8ff', 1, 20);
+        this.afterimages.push({
+          x: ent.x,
+          y: ent.y,
+          heroKey: ent.heroKey,
+          facing: ent.facing,
+          life: 0.2,
+          maxLife: 0.2
+        });
+        if (Math.random() < 0.65) {
+          this._spawnParticles(ent.x, ent.y, '#cfe8ff', 1, 28);
         }
       }
 
@@ -767,7 +806,23 @@ window.BattleRoyaleGame = (function () {
       else if (Math.cos(ent.aimAngle) > 0.15) ent.facing = 1;
 
       const moving = Math.hypot(ent.vx, ent.vy) > 15;
-      if (moving) ent.walkTimer += dt * 7;
+      if (moving) {
+        ent.walkTimer += dt * 8;
+        ent.dustTimer -= dt;
+        if (ent.dustTimer <= 0 && ent.dashTimer <= 0) {
+          ent.dustTimer = 0.22;
+          this.particles.push({
+            x: ent.x + rand(-4, 4),
+            y: ent.y + 11,
+            vx: -ent.vx * 0.12 + rand(-10, 10),
+            vy: -ent.vy * 0.12 + rand(-8, 4),
+            color: '#c7c1a5',
+            size: 3,
+            life: 0.24,
+            maxLife: 0.24
+          });
+        }
+      }
 
       // Bush stealth check
       ent.inBush = false;
@@ -803,6 +858,8 @@ window.BattleRoyaleGame = (function () {
     _performAttack(ent) {
       const w = CFG.WEAPONS[ent.weaponId];
       ent.attackCooldown = w.cooldown;
+      ent.attackAnim = 0.18;
+      if (w.type === 'melee') ent.swingDir *= -1;
 
       const nearPlayer = this.player && dist(ent.x, ent.y, this.player.x, this.player.y) < 460;
 
@@ -871,6 +928,15 @@ window.BattleRoyaleGame = (function () {
           else if (w.projType === 'ice' || w.projType === 'arcane') window.RetroAudio.magic();
           else window.RetroAudio.bow();
         }
+
+        // Muzzle / arcane cast flash
+        this._spawnParticles(
+          ent.x + Math.cos(ent.aimAngle) * 16,
+          ent.y + Math.sin(ent.aimAngle) * 16,
+          w.color,
+          4,
+          65
+        );
 
         const count = w.count || 1;
         for (let i = 0; i < count; i++) {
@@ -970,6 +1036,7 @@ window.BattleRoyaleGame = (function () {
     _triggerExplosion(x, y, radius, damage, owner, weaponName) {
       this._spawnParticles(x, y, '#ff6e30', 18, 130);
       this._spawnParticles(x, y, '#ffdd55', 10, 90);
+      this._spawnRing(x, y, 8, radius, '#ff8833', 0.28);
       if (this.player && dist(x, y, this.player.x, this.player.y) < 420) {
         window.RetroAudio.explosion();
         this.camera.shake = Math.max(this.camera.shake, 5);
@@ -987,6 +1054,7 @@ window.BattleRoyaleGame = (function () {
 
     _damageChest(ch, dmg, attacker) {
       ch.hp -= dmg;
+      ch.shakeTimer = 0.16;
       this._spawnParticles(ch.x, ch.y, ch.golden ? '#ffdd55' : '#b37942', 6, 70);
       if (ch.hp <= 0) {
         const idx = this.chests.indexOf(ch);
@@ -994,7 +1062,8 @@ window.BattleRoyaleGame = (function () {
         if (this.player && dist(ch.x, ch.y, this.player.x, this.player.y) < 420) {
           window.RetroAudio.chest();
         }
-        this._spawnParticles(ch.x, ch.y, '#ffe478', 16, 110);
+        this._spawnParticles(ch.x, ch.y, '#ffe478', 18, 120);
+        this._spawnRing(ch.x, ch.y, 6, 38, ch.golden ? '#ffe478' : '#e0a96d', 0.3);
         // Drop weapon + potion
         this._spawnLoot(ch.x - 10, ch.y + 4, 'weapon', this._rollWeaponId(ch.golden));
         this._spawnLoot(ch.x + 12, ch.y - 4, Math.random() < 0.6 ? 'potion_hp' : 'potion_shield');
@@ -1010,6 +1079,7 @@ window.BattleRoyaleGame = (function () {
       if (dmg <= 0) return;
 
       target.hitFlash = 0.14;
+      target.squashTimer = 0.14;
 
       if (!bypassShield && target.shield > 0) {
         const absorbed = Math.min(target.shield, dmg);
@@ -1043,7 +1113,14 @@ window.BattleRoyaleGame = (function () {
     }
 
     _handleElimination(victim, attacker, sourceName) {
-      this._spawnParticles(victim.x, victim.y, '#ffdd66', 18, 120);
+      this._spawnParticles(victim.x, victim.y, '#ffdd66', 20, 130);
+      this._spawnRing(victim.x, victim.y, 10, 46, '#ff6677', 0.38);
+      this.spirits.push({
+        x: victim.x,
+        y: victim.y - 6,
+        life: 1.15,
+        maxLife: 1.15
+      });
 
       // Drop loot
       this._spawnLoot(victim.x, victim.y, 'weapon', victim.weaponId);
@@ -1135,6 +1212,60 @@ window.BattleRoyaleGame = (function () {
       }
     }
 
+    _updateEffects(dt) {
+      // Shockwave / aura rings
+      for (let i = this.rings.length - 1; i >= 0; i--) {
+        const rg = this.rings[i];
+        rg.life -= dt;
+        if (rg.life <= 0) this.rings.splice(i, 1);
+      }
+      // Dash afterimages
+      for (let i = this.afterimages.length - 1; i >= 0; i--) {
+        const ai = this.afterimages[i];
+        ai.life -= dt;
+        if (ai.life <= 0) this.afterimages.splice(i, 1);
+      }
+      // Rising death spirits
+      for (let i = this.spirits.length - 1; i >= 0; i--) {
+        const sp = this.spirits[i];
+        sp.y -= 26 * dt;
+        sp.life -= dt;
+        if (sp.life <= 0) this.spirits.splice(i, 1);
+      }
+      // Chest hit wobble
+      for (const ch of this.chests) {
+        if (ch.shakeTimer > 0) ch.shakeTimer = Math.max(0, ch.shakeTimer - dt);
+      }
+      // Forest fireflies drift
+      for (const ff of this.fireflies) {
+        ff.angle += rand(-1.2, 1.2) * dt;
+        ff.x = clamp(ff.x + Math.cos(ff.angle) * ff.speed * dt, 40, this.worldSize - 40);
+        ff.y = clamp(ff.y + Math.sin(ff.angle) * ff.speed * dt, 40, this.worldSize - 40);
+      }
+      // Periodic glints on rare/epic/legendary weapons
+      for (const item of this.loot) {
+        if (item.kind === 'weapon') {
+          const w = CFG.WEAPONS[item.weaponId];
+          if (w && CFG.RARITIES[w.rarity].tier >= 2 && Math.random() < dt * 2.2) {
+            this.particles.push({
+              x: item.x + rand(-10, 10),
+              y: item.y + rand(-6, 6),
+              vx: rand(-6, 6),
+              vy: rand(-26, -14),
+              color: CFG.RARITIES[w.rarity].color,
+              size: 2,
+              life: 0.45,
+              maxLife: 0.45
+            });
+          }
+        }
+      }
+    }
+
+    _spawnRing(x, y, startR, endR, color, duration) {
+      this.rings.push({ x, y, startR, endR, color, life: duration, maxLife: duration });
+    }
+
     _updateFloatingTexts(dt) {
       for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
         const ft = this.floatingTexts[i];
@@ -1198,7 +1329,8 @@ window.BattleRoyaleGame = (function () {
         stormTimer: this.storm ? Math.max(0, Math.ceil(this.storm.timer)) : 0,
         nearbyWeapon: this.nearbyLoot ? CFG.WEAPONS[this.nearbyLoot.weaponId] : null,
         graceTimer: this.graceTimer,
-        battleStartedBanner: this.battleStartedBanner
+        battleStartedBanner: this.battleStartedBanner,
+        inStorm: !!(p && p.alive && this.storm && dist(p.x, p.y, this.storm.x, this.storm.y) > this.storm.r)
       };
     }
 
@@ -1224,11 +1356,14 @@ window.BattleRoyaleGame = (function () {
       this._renderTerrain(ctx, camX, camY, cw, ch);
       this._renderLoot(ctx, camX, camY, cw, ch);
       this._renderChests(ctx, camX, camY, cw, ch);
+      this._renderAfterimages(ctx);
       this._renderEntities(ctx, camX, camY, cw, ch);
       this._renderObstaclesAndBushes(ctx, camX, camY, cw, ch);
       this._renderSlashes(ctx);
       this._renderProjectiles(ctx);
+      this._renderRings(ctx);
       this._renderParticles(ctx);
+      this._renderFirefliesAndSpirits(ctx, camX, camY, cw, ch);
       this._renderStorm(ctx);
       this._renderFloatingTexts(ctx);
 
@@ -1273,12 +1408,18 @@ window.BattleRoyaleGame = (function () {
         ctx.lineWidth = 4;
         ctx.stroke();
 
-        // Inner arcane circle
-        ctx.strokeStyle = 'rgba(94, 212, 255, 0.35)';
+        // Inner spinning arcane rune circle
+        ctx.save();
+        ctx.translate(ruin.x, ruin.y);
+        ctx.rotate(this.elapsed * 0.45);
+        ctx.strokeStyle = 'rgba(94, 212, 255, 0.42)';
         ctx.lineWidth = 2;
+        ctx.setLineDash([8, 6]);
         ctx.beginPath();
-        ctx.arc(ruin.x, ruin.y, ruin.r * 0.45, 0, Math.PI * 2);
+        ctx.arc(0, 0, ruin.r * 0.45, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
       }
 
       // Ground details
@@ -1343,7 +1484,9 @@ window.BattleRoyaleGame = (function () {
       for (const ch of this.chests) {
         if (ch.x < camX - 30 || ch.x > camX + cw + 30 || ch.y < camY - 30 || ch.y > camY + ch + 30) continue;
         const spr = window.PixelSprites.get(ch.golden ? 'chest_gold' : 'chest_wood');
-        ctx.drawImage(spr, Math.round(ch.x - 16), Math.round(ch.y - 16), 32, 32);
+        const wobbleX = ch.shakeTimer > 0 ? Math.sin(this.elapsed * 70) * 3 : 0;
+        const wobbleY = ch.shakeTimer > 0 ? -2 : 0;
+        ctx.drawImage(spr, Math.round(ch.x - 16 + wobbleX), Math.round(ch.y - 16 + wobbleY), 32, 32);
 
         if (ch.hp < ch.maxHp) {
           ctx.fillStyle = '#000';
@@ -1351,6 +1494,19 @@ window.BattleRoyaleGame = (function () {
           ctx.fillStyle = ch.golden ? '#ffdd55' : '#e6a84c';
           ctx.fillRect(ch.x - 13, ch.y - 21, Math.round(26 * (ch.hp / ch.maxHp)), 2);
         }
+      }
+    }
+
+    _renderAfterimages(ctx) {
+      for (const ai of this.afterimages) {
+        const spr = window.PixelSprites.get('hero_' + ai.heroKey + '_0');
+        if (!spr) continue;
+        ctx.save();
+        ctx.globalAlpha = (ai.life / ai.maxLife) * 0.42;
+        ctx.translate(Math.round(ai.x), Math.round(ai.y));
+        if (ai.facing < 0) ctx.scale(-1, 1);
+        ctx.drawImage(spr, -16, -18, 32, 32);
+        ctx.restore();
       }
     }
 
@@ -1377,12 +1533,18 @@ window.BattleRoyaleGame = (function () {
           ctx.stroke();
         }
 
-        // Hero pixel sprite
-        const frame = Math.floor(ent.walkTimer) % 2;
+        // Hero pixel sprite with idle breathing, walk bounce & hit squash
+        const moving = Math.hypot(ent.vx, ent.vy) > 15;
+        const frame = moving ? (Math.floor(ent.walkTimer) % 2) : 0;
+        const bounceY = moving
+          ? -Math.abs(Math.sin(ent.walkTimer * Math.PI * 0.5)) * 3
+          : Math.sin(this.elapsed * 3.5 + ent.id) * 0.9;
+        const squash = ent.squashTimer > 0 ? 1 + (ent.squashTimer / 0.16) * 0.16 : 1;
+
         const spr = window.PixelSprites.get('hero_' + ent.heroKey + '_' + frame);
         ctx.save();
-        ctx.translate(Math.round(ent.x), Math.round(ent.y));
-        if (ent.facing < 0) ctx.scale(-1, 1);
+        ctx.translate(Math.round(ent.x), Math.round(ent.y + bounceY));
+        ctx.scale(ent.facing * squash, 2 - squash);
         ctx.drawImage(spr, -16, -18, 32, 32);
         ctx.restore();
 
@@ -1394,13 +1556,24 @@ window.BattleRoyaleGame = (function () {
           ctx.fill();
         }
 
-        // Equipped weapon held at aimAngle
+        // Equipped weapon held at aimAngle with melee swing / ranged recoil animation
         const w = CFG.WEAPONS[ent.weaponId];
         const wSpr = window.PixelSprites.get(w.sprite);
         if (wSpr) {
+          const animT = ent.attackAnim > 0 ? ent.attackAnim / 0.18 : 0;
+          const swingOffset = w.type === 'melee'
+            ? (animT > 0 ? Math.sin(animT * Math.PI) * 1.35 * ent.swingDir : -0.3 * ent.swingDir)
+            : 0;
+          const recoilDist = w.type === 'melee'
+            ? (animT > 0 ? 12 + Math.sin(animT * Math.PI) * 7 : 12)
+            : (12 - animT * 5);
+
           ctx.save();
-          ctx.translate(ent.x + Math.cos(ent.aimAngle) * 12, ent.y + Math.sin(ent.aimAngle) * 12);
-          ctx.rotate(ent.aimAngle + Math.PI / 4);
+          ctx.translate(
+            ent.x + Math.cos(ent.aimAngle + swingOffset * 0.5) * recoilDist,
+            ent.y + bounceY * 0.6 + Math.sin(ent.aimAngle + swingOffset * 0.5) * recoilDist
+          );
+          ctx.rotate(ent.aimAngle + Math.PI / 4 + swingOffset);
           ctx.drawImage(wSpr, -11, -11, 22, 22);
           ctx.restore();
         }
@@ -1436,7 +1609,8 @@ window.BattleRoyaleGame = (function () {
         if (ob.x < camX - 60 || ob.x > camX + cw + 60 || ob.y < camY - 70 || ob.y > camY + ch + 70) continue;
         const spr = window.PixelSprites.get(ob.sprite);
         if (ob.kind === 'tree') {
-          ctx.drawImage(spr, Math.round(ob.x - 28), Math.round(ob.y - 46), 56, 64);
+          const sway = Math.sin(this.elapsed * 2.1 + ob.x * 0.02 + ob.y * 0.01) * 1.4;
+          ctx.drawImage(spr, Math.round(ob.x - 28 + sway), Math.round(ob.y - 46), 56, 64);
         } else if (ob.kind === 'pillar') {
           ctx.drawImage(spr, Math.round(ob.x - 20), Math.round(ob.y - 34), 40, 52);
         } else {
@@ -1447,8 +1621,52 @@ window.BattleRoyaleGame = (function () {
       for (const b of this.bushes) {
         if (b.x < camX - 30 || b.x > camX + cw + 30 || b.y < camY - 30 || b.y > camY + ch + 30) continue;
         const spr = window.PixelSprites.get('bush');
-        ctx.drawImage(spr, Math.round(b.x - 22), Math.round(b.y - 18), 44, 34);
+        const sway = Math.sin(this.elapsed * 2.6 + b.x * 0.03) * 1.0;
+        ctx.drawImage(spr, Math.round(b.x - 22 + sway), Math.round(b.y - 18), 44, 34);
       }
+    }
+
+    _renderRings(ctx) {
+      for (const rg of this.rings) {
+        const t = 1 - rg.life / rg.maxLife;
+        const r = lerp(rg.startR, rg.endR, t);
+        ctx.save();
+        ctx.globalAlpha = (1 - t) * 0.85;
+        ctx.strokeStyle = rg.color;
+        ctx.lineWidth = Math.max(1.5, 4 * (1 - t));
+        ctx.beginPath();
+        ctx.arc(rg.x, rg.y, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    _renderFirefliesAndSpirits(ctx, camX, camY, cw, ch) {
+      // Glowing forest fireflies
+      for (const ff of this.fireflies) {
+        if (ff.x < camX - 20 || ff.x > camX + cw + 20 || ff.y < camY - 20 || ff.y > camY + ch + 20) continue;
+        const pulse = 0.35 + 0.65 * Math.abs(Math.sin(this.elapsed * 2.8 + ff.phase));
+        ctx.fillStyle = ff.color;
+        ctx.globalAlpha = pulse * 0.85;
+        ctx.fillRect(Math.round(ff.x), Math.round(ff.y), 3, 3);
+      }
+      // Rising death spirits (pixel skull / soul)
+      for (const sp of this.spirits) {
+        const a = clamp(sp.life / sp.maxLife, 0, 1);
+        const swayX = Math.sin(this.elapsed * 10 + sp.y * 0.1) * 4;
+        const sx = Math.round(sp.x + swayX);
+        const sy = Math.round(sp.y);
+        ctx.save();
+        ctx.globalAlpha = a * 0.9;
+        ctx.fillStyle = '#f2f5ff';
+        ctx.fillRect(sx - 5, sy - 6, 10, 8);
+        ctx.fillRect(sx - 3, sy + 2, 6, 3);
+        ctx.fillStyle = '#141720';
+        ctx.fillRect(sx - 3, sy - 3, 2, 2);
+        ctx.fillRect(sx + 1, sy - 3, 2, 2);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
     }
 
     _renderSlashes(ctx) {
@@ -1525,12 +1743,25 @@ window.BattleRoyaleGame = (function () {
       ctx.arc(s.x, s.y, Math.max(0, s.r), 0, Math.PI * 2, true);
       ctx.fill('evenodd');
 
-      // Glowing storm edge
+      // Glowing animated storm edge
+      const pulseW = 4.5 + Math.sin(this.elapsed * 5) * 1.5;
       ctx.strokeStyle = '#d28aff';
-      ctx.lineWidth = 5;
+      ctx.lineWidth = pulseW;
       ctx.beginPath();
       ctx.arc(s.x, s.y, Math.max(0, s.r), 0, Math.PI * 2);
       ctx.stroke();
+
+      // Rotating arcane dashes along storm wall
+      if (s.r > 20) {
+        ctx.strokeStyle = 'rgba(240, 200, 255, 0.7)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([12, 16]);
+        ctx.lineDashOffset = -this.elapsed * 40;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, Math.max(0, s.r + 3), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
 
       // Next safe circle dashed preview
       if (s.nextR > 0) {

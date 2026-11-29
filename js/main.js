@@ -7,6 +7,7 @@
 
   // Screens & HUD elements
   const hud = document.getElementById('hud');
+  const vignetteOverlay = document.getElementById('vignette-overlay');
   const screenStart = document.getElementById('screen-start');
   const screenEnd = document.getElementById('screen-end');
   const hudAlive = document.getElementById('hud-alive');
@@ -107,6 +108,10 @@
     const hpPct = Math.max(0, Math.min(100, (state.hp / state.maxHp) * 100));
     barHp.style.width = hpPct + '%';
     textHp.textContent = `❤️ ${state.hp} / ${state.maxHp}`;
+
+    // Screen-edge vignette feedback (storm or low HP)
+    vignetteOverlay.classList.toggle('in-storm', !!state.inStorm);
+    vignetteOverlay.classList.toggle('low-hp', !state.inStorm && state.hp > 0 && hpPct <= 30);
 
     const shPct = Math.max(0, Math.min(100, (state.shield / state.maxShield) * 100));
     barShield.style.width = shPct + '%';
