@@ -112,6 +112,46 @@ html, body {
   white-space: nowrap;
 }
 
+#countdown-overlay {
+  position: absolute;
+  top: 22%;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+  z-index: 20;
+  background: rgba(14, 18, 28, 0.82);
+  border: 3px solid var(--border-gold);
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.75);
+  padding: 14px 22px;
+  min-width: 240px;
+}
+
+#countdown-label {
+  font-size: 9px;
+  color: #ffe8a3;
+  letter-spacing: 1px;
+  margin-bottom: 10px;
+  text-shadow: 2px 2px 0 #000;
+}
+
+#countdown-number {
+  font-size: 36px;
+  color: #ffdd55;
+  text-shadow: 4px 4px 0 #000;
+}
+
+#countdown-overlay.fight-go {
+  border-color: #ff596a;
+  background: rgba(82, 16, 26, 0.88);
+}
+
+#countdown-overlay.fight-go #countdown-number {
+  font-size: 16px;
+  color: #ffdd55;
+  line-height: 1.4;
+}
+
 .hud-top-right {
   position: absolute;
   top: max(10px, env(safe-area-inset-top));

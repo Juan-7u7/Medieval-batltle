@@ -66,6 +66,9 @@ window.BattleRoyaleGame = (function () {
       this.nearbyLoot = null;
       this.playerDamageDealt = 0;
       this.nextId = 1;
+      this.graceTimer = 0;
+      this.battleStartedBanner = 0;
+      this._lastCountdownSec = 0;
     }
 
     start(heroKey) {
@@ -75,6 +78,9 @@ window.BattleRoyaleGame = (function () {
       this.elapsed = 0;
       this.playerDamageDealt = 0;
       this.nextId = 1;
+      this.graceTimer = 5.0;
+      this.battleStartedBanner = 0;
+      this._lastCountdownSec = 6;
 
       this.entities = [];
       this.obstacles = [];
@@ -131,16 +137,34 @@ window.BattleRoyaleGame = (function () {
           const py = ruin.y + Math.sin(ang) * (ruin.r - 22);
           this.obstacles.push({ x: px, y: py, r: 16, kind: 'pillar', sprite: 'pillar' });
         }
-        // Golden chest in center of each ruin
-        this.chests.push({
-          id: this.nextId++,
-          x: ruin.x + rand(-24, 24),
-          y: ruin.y + rand(-24, 24),
-          r: 16,
-          hp: 55,
-          maxHp: 55,
-          golden: true
-        });
+        // Cornucopia (center ruin) has extra golden & wooden chests; outer ruins have 1 golden chest
+        if (ruin.r > 150) {
+          for (let k = 0; k < 5; k++) {
+            const cAng = (k / 5) * Math.PI * 2;
+            const cDist = k === 0 ? 0 : 54;
+            this.chests.push({
+              id: this.nextId++,
+              x: ruin.x + Math.cos(cAng) * cDist,
+              y: ruin.y + Math.sin(cAng) * cDist,
+              r: 16,
+              hp: k < 3 ? 55 : 35,
+              maxHp: k < 3 ? 55 : 35,
+              golden: k < 3
+            });
+          }
+          this._spawnLoot(ruin.x - 38, ruin.y + 38, 'potion_hp');
+          this._spawnLoot(ruin.x + 38, ruin.y - 38, 'potion_shield');
+        } else {
+          this.chests.push({
+            id: this.nextId++,
+            x: ruin.x + rand(-24, 24),
+            y: ruin.y + rand(-24, 24),
+            r: 16,
+            hp: 55,
+            maxHp: 55,
+            golden: true
+          });
+        }
       }
 
       // Trees & rocks across forest
@@ -234,19 +258,53 @@ window.BattleRoyaleGame = (function () {
       const names = CFG.BOT_NAMES.slice().sort(() => Math.random() - 0.5);
       const heroKeys = Object.keys(CFG.HEROES);
       const center = this.worldSize / 2;
-      const ringR = this.worldSize * 0.38;
+      const total = Math.min(20, CFG.TOTAL_PLAYERS);
 
-      for (let i = 0; i < CFG.TOTAL_PLAYERS; i++) {
-        const isPlayer = i === 0;
-        const angle = (i / CFG.TOTAL_PLAYERS) * Math.PI * 2 + rand(-0.15, 0.15);
-        const radius = ringR + rand(-180, 140);
-        let sx = clamp(center + Math.cos(angle) * radius, 140, this.worldSize - 140);
-        let sy = clamp(center + Math.sin(angle) * radius, 140, this.worldSize - 140);
-        if (this._collidesObstacle(sx, sy, 22)) {
-          const p = this._findClearPoint(200, this.worldSize - 200, 22);
-          sx = p.x;
-          sy = p.y;
+      const findSpawnPoint = (isPlayer, playerPos) => {
+        const minFromPlayer = 480;
+        const minFromOthers = 200;
+
+        for (let attempt = 0; attempt < 80; attempt++) {
+          let sx, sy;
+          if (isPlayer) {
+            const ang = rand(0, Math.PI * 2);
+            const r = rand(this.worldSize * 0.28, this.worldSize * 0.39);
+            sx = clamp(center + Math.cos(ang) * r, 180, this.worldSize - 180);
+            sy = clamp(center + Math.sin(ang) * r, 180, this.worldSize - 180);
+          } else {
+            sx = rand(150, this.worldSize - 150);
+            sy = rand(150, this.worldSize - 150);
+          }
+
+          if (this._collidesObstacle(sx, sy, 28)) continue;
+
+          if (!isPlayer && playerPos) {
+            const reqPlayerDist = attempt < 55 ? minFromPlayer : 360;
+            if (dist(sx, sy, playerPos.x, playerPos.y) < reqPlayerDist) continue;
+          }
+
+          let tooClose = false;
+          const reqOtherDist = attempt < 50 ? minFromOthers : 110;
+          for (const existing of this.entities) {
+            if (dist(sx, sy, existing.x, existing.y) < reqOtherDist) {
+              tooClose = true;
+              break;
+            }
+          }
+          if (tooClose) continue;
+
+          return { x: sx, y: sy };
         }
+        return this._findClearPoint(200, this.worldSize - 200, 26);
+      };
+
+      let playerPos = null;
+      for (let i = 0; i < total; i++) {
+        const isPlayer = i === 0;
+        const pt = findSpawnPoint(isPlayer, playerPos);
+        if (isPlayer) playerPos = pt;
+        const sx = pt.x;
+        const sy = pt.y;
 
         const heroKey = isPlayer ? this.playerHero : pick(heroKeys);
         const heroDef = CFG.HEROES[heroKey];
@@ -422,7 +480,24 @@ window.BattleRoyaleGame = (function () {
       if (!this.running) return;
       this.elapsed += dt;
 
-      this._updateStorm(dt);
+      if (this.graceTimer > 0) {
+        this.graceTimer = Math.max(0, this.graceTimer - dt);
+        const sec = Math.ceil(this.graceTimer);
+        if (sec > 0 && sec < this._lastCountdownSec) {
+          this._lastCountdownSec = sec;
+          window.RetroAudio.countdownTick();
+        }
+        if (this.graceTimer <= 0) {
+          this.battleStartedBanner = 1.8;
+          window.RetroAudio.battleStart();
+        }
+      } else {
+        if (this.battleStartedBanner > 0) {
+          this.battleStartedBanner = Math.max(0, this.battleStartedBanner - dt);
+        }
+        this._updateStorm(dt);
+      }
+
       this._updatePlayerInput(dt);
 
       for (const ent of this.entities) {
@@ -533,16 +608,18 @@ window.BattleRoyaleGame = (function () {
       const outsideStorm = distToCurr > this.storm.r - 40;
       const needMoveIn = outsideStorm || (this.storm.state === 'shrinking' && distToSafe > this.storm.nextR - 30);
 
-      // Find nearest visible enemy
+      // Find nearest visible enemy (disabled during 5s Hunger Games grace period)
       let nearestEnemy = null;
       let nearestEnemyDist = 380;
-      for (const other of this.entities) {
-        if (!other.alive || other === bot) continue;
-        const d = dist(bot.x, bot.y, other.x, other.y);
-        const detectRange = other.inBush ? 115 : 370;
-        if (d < detectRange && d < nearestEnemyDist) {
-          nearestEnemyDist = d;
-          nearestEnemy = other;
+      if (this.graceTimer <= 0) {
+        for (const other of this.entities) {
+          if (!other.alive || other === bot) continue;
+          const d = dist(bot.x, bot.y, other.x, other.y);
+          const detectRange = other.inBush ? 115 : 370;
+          if (d < detectRange && d < nearestEnemyDist) {
+            nearestEnemyDist = d;
+            nearestEnemy = other;
+          }
         }
       }
 
@@ -742,20 +819,22 @@ window.BattleRoyaleGame = (function () {
           maxLife: 0.16
         });
 
-        // Hit enemies in arc
-        for (const target of this.entities) {
-          if (!target.alive || target === ent) continue;
-          const d = dist(ent.x, ent.y, target.x, target.y);
-          if (d <= w.range + target.r) {
-            const ang = Math.atan2(target.y - ent.y, target.x - ent.x);
-            let diff = ang - ent.aimAngle;
-            while (diff > Math.PI) diff -= Math.PI * 2;
-            while (diff < -Math.PI) diff += Math.PI * 2;
-            if (Math.abs(diff) <= w.arc * 0.58) {
-              this._damageEntity(target, w.damage, ent, w.name, false);
-              // Knockback
-              target.x += Math.cos(ang) * 10;
-              target.y += Math.sin(ang) * 10;
+        // Hit enemies in arc (only after 5s grace period ends)
+        if (this.graceTimer <= 0) {
+          for (const target of this.entities) {
+            if (!target.alive || target === ent) continue;
+            const d = dist(ent.x, ent.y, target.x, target.y);
+            if (d <= w.range + target.r) {
+              const ang = Math.atan2(target.y - ent.y, target.x - ent.x);
+              let diff = ang - ent.aimAngle;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              if (Math.abs(diff) <= w.arc * 0.58) {
+                this._damageEntity(target, w.damage, ent, w.name, false);
+                // Knockback
+                target.x += Math.cos(ang) * 10;
+                target.y += Math.sin(ang) * 10;
+              }
             }
           }
         }
@@ -864,8 +943,8 @@ window.BattleRoyaleGame = (function () {
           }
         }
 
-        // Entity collision
-        if (!hit) {
+        // Entity collision (disabled during 5s grace period)
+        if (!hit && this.graceTimer <= 0) {
           for (const ent of this.entities) {
             if (!ent.alive || ent === pr.owner) continue;
             if (dist(pr.x, pr.y, ent.x, ent.y) < ent.r + pr.r) {
@@ -895,6 +974,7 @@ window.BattleRoyaleGame = (function () {
         window.RetroAudio.explosion();
         this.camera.shake = Math.max(this.camera.shake, 5);
       }
+      if (this.graceTimer > 0) return;
       for (const ent of this.entities) {
         if (!ent.alive || ent === owner) continue;
         const d = dist(x, y, ent.x, ent.y);
@@ -1116,7 +1196,9 @@ window.BattleRoyaleGame = (function () {
         dashCd: p ? Math.ceil(p.dashCooldown) : 0,
         stormState: this.storm ? this.storm.state : 'waiting',
         stormTimer: this.storm ? Math.max(0, Math.ceil(this.storm.timer)) : 0,
-        nearbyWeapon: this.nearbyLoot ? CFG.WEAPONS[this.nearbyLoot.weaponId] : null
+        nearbyWeapon: this.nearbyLoot ? CFG.WEAPONS[this.nearbyLoot.weaponId] : null,
+        graceTimer: this.graceTimer,
+        battleStartedBanner: this.battleStartedBanner
       };
     }
 

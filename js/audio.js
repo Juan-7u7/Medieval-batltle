@@ -137,6 +137,14 @@ window.RetroAudio = (function () {
       notes.forEach((n, idx) => {
         playTone('sawtooth', n, n * 0.96, 0.18, 0.09, idx * 0.14);
       });
+    },
+    countdownTick() {
+      playTone('square', 440, 440, 0.08, 0.09);
+    },
+    battleStart() {
+      playTone('square', 523, 523, 0.1, 0.11, 0);
+      playTone('square', 659, 659, 0.1, 0.11, 0.09);
+      playTone('sawtooth', 784, 784, 0.3, 0.12, 0.18);
     }
   };
 })();

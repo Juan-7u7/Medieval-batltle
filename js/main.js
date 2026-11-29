@@ -14,6 +14,9 @@
   const hudStormTimer = document.getElementById('hud-storm-timer');
   const hudStormBox = document.getElementById('hud-storm-box');
   const stormBanner = document.getElementById('storm-banner');
+  const countdownOverlay = document.getElementById('countdown-overlay');
+  const countdownLabel = document.getElementById('countdown-label');
+  const countdownNumber = document.getElementById('countdown-number');
   const killFeed = document.getElementById('kill-feed');
 
   const barHp = document.getElementById('bar-hp');
@@ -86,6 +89,20 @@
     const shrinking = state.stormState === 'shrinking';
     hudStormBox.classList.toggle('shrinking', shrinking);
     stormBanner.classList.toggle('hidden', !shrinking);
+
+    // Hunger Games 5s countdown overlay
+    if (state.graceTimer > 0) {
+      countdownOverlay.classList.remove('hidden', 'fight-go');
+      countdownLabel.textContent = 'TREGUA — COMBATE EN';
+      countdownNumber.textContent = Math.ceil(state.graceTimer);
+    } else if (state.battleStartedBanner > 0) {
+      countdownOverlay.classList.remove('hidden');
+      countdownOverlay.classList.add('fight-go');
+      countdownLabel.textContent = '⚔️ ¡QUE COMIENCEN LOS JUEGOS! ⚔️';
+      countdownNumber.textContent = '¡A LUCHAR!';
+    } else {
+      countdownOverlay.classList.add('hidden');
+    }
 
     const hpPct = Math.max(0, Math.min(100, (state.hp / state.maxHp) * 100));
     barHp.style.width = hpPct + '%';
